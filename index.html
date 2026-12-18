@@ -450,6 +450,7 @@
   }
   const GOAL = 5 * 60; // seconds of reading required to unlock
   const KEY = "morningScroll.v1";
+  const JKEY = KEY + ".journal"; // write-in answers, kept apart from the main state
   const READ_LINE = 0.5; // the item crossing the middle of the screen is the one in focus
   const SINGLE_CHAPTER = ["Obadiah", "Philemon", "2 John", "3 John", "Jude"];
   const ESV_NOTICE = "Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.";
@@ -808,7 +809,7 @@
       if (d.prayer) h.push(`<div class="answer f prayer"><div class="label">Pray</div><div class="body">${esc(d.prayer)}</div></div>`);
       h.push(`</div>`);
     }
-    const mine = state.journal?.[d.id] || {};
+    const mine = readJournal()[d.id] || {};
     d.questions.forEach((q, qi) => {
       const answer = q.write
         ? `<div class="answer write"><div class="label">My answer</div><textarea class="journal" data-q="${qi}" rows="3" placeholder="Type your answer here">${esc(mine[qi] || "")}</textarea><div class="saved-note">Saves on this device as you type</div></div>`
@@ -849,15 +850,21 @@
     $("column").querySelectorAll("textarea.journal").forEach(growBox);
   }
 
-  // Write-in answers: kept per day and question, saved as she types, never cleared by Start over.
+  // Write-in answers: kept per day and question under their own key, so the main state save
+  // (which an older open tab can repeat) never overwrites them. Start over doesn't clear them.
+  function readJournal() { try { return JSON.parse(localStorage.getItem(JKEY) || "{}") || {}; } catch { return {}; } }
   function growBox(ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; }
+  const regrowAll = () => document.querySelectorAll("textarea.journal").forEach(growBox);
+  window.addEventListener("resize", regrowAll);
+  if (document.fonts) document.fonts.addEventListener?.("loadingdone", regrowAll);
   $("column").addEventListener("input", (e) => {
     const ta = e.target.closest("textarea.journal");
     if (!ta || !readerDay) return;
-    state.journal = state.journal || {};
-    const j = (state.journal[readerDay.id] = state.journal[readerDay.id] || {});
+    const all = readJournal(); // re-read so answers saved in another tab stay
+    const j = (all[readerDay.id] = all[readerDay.id] || {});
     if (ta.value.trim()) j[ta.dataset.q] = ta.value; else delete j[ta.dataset.q];
-    save();
+    if (!Object.keys(j).length) delete all[readerDay.id];
+    try { localStorage.setItem(JKEY, JSON.stringify(all)); } catch {}
     growBox(ta);
   });
 
