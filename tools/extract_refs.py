@@ -75,16 +75,18 @@ def refs_in(text, book, chapter, home="Genesis"):
 def main(path="study.json"):
     study = json.load(open(path))
     for day in study["days"]:
+        # Acts days: a bare "2:4" means Acts, not the book the study file is named for.
+        home = "Acts" if str(day.get("lesson", "")).startswith("Acts") else study["title"]
         for i, q in enumerate(day["questions"]):
             book, chapter = default_context(day, i + 1)
-            q["refs"] = refs_in(q.get("answer", ""), book, chapter, study["title"])
+            q["refs"] = refs_in(q.get("answer", ""), book, chapter, home)
         for w in day.get("words") or []:   # Day Six word study: each word has its own answers
             m = re.match(rf"({book_re})\s+(\d+)", w["verse"])
             book, chapter = (m.group(1), int(m.group(2))) if m else (study["title"], None)
             w["refs"] = [refs_in(a, book, chapter, study["title"]) for a in w["answers"]]
         for z in day.get("quiz") or []:
             book, chapter = default_context(day, 1)
-            z["refs"] = refs_in(z.get("why", ""), book, chapter, study["title"])
+            z["refs"] = refs_in(z.get("why", ""), book, chapter, home)
     json.dump(study, open(path, "w"), indent=2, ensure_ascii=False)
     return study
 
