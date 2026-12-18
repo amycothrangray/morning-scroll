@@ -135,7 +135,7 @@
   .snap { scroll-snap-align: center; scroll-snap-stop: always; }
   /* One last stop at the Questions heading (or a meditation's first words); from there everything scrolls freely. */
   .section { scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-top: 80px; }
-  .f.focus { opacity: 1; }
+  .f.focus, .f:focus-within { opacity: 1; }
 
   .votd { text-align: center; padding: 6vh 0 4vh; }
   .votd .ref-line { font-size: 15px; color: var(--rose); margin: 6px 0 22px; }
@@ -169,6 +169,11 @@
   .para p { font-family: var(--read); font-size: calc(var(--fs) * .8); line-height: 1.6; margin: 0; padding: .5em 0; white-space: pre-line; }
   .meditation .answer { margin-top: 28px; }
   .answer.prayer .body { font-style: italic; }
+  /* A planning day: her own answers, typed into the box and kept on this device. */
+  .answer.write textarea { display: block; width: 100%; box-sizing: border-box; min-height: 5.5em; resize: none; overflow: hidden; background: transparent; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; color: var(--text); font-family: var(--read); font-size: max(16px, calc(var(--fs) * .7)); line-height: 1.6; }
+  .answer.write textarea:focus { outline: none; border-color: var(--rose); }
+  .answer.write .saved-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  body.hand-jackie .answer.write textarea { font-family: "Jackie", var(--read); font-size: max(16px, calc(var(--fs) * .95)); }
 
   /* Jackie's copy: the study's answers in the font made from her own cursive. Turned on by opening the site with ?hand=jackie. */
   @font-face { font-family: "Jackie"; src: url("fonts/Jackie.ttf") format("truetype"); font-display: swap; }
@@ -445,6 +450,7 @@
   }
   const GOAL = 5 * 60; // seconds of reading required to unlock
   const KEY = "morningScroll.v1";
+  const JKEY = KEY + ".journal"; // write-in answers, kept apart from the main state
   const READ_LINE = 0.5; // the item crossing the middle of the screen is the one in focus
   const SINGLE_CHAPTER = ["Obadiah", "Philemon", "2 John", "3 John", "Jude"];
   const ESV_NOTICE = "Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.";
@@ -796,8 +802,18 @@
       h.push(`</section>`);
     } else {
     h.push(`<section class="section" id="questions">`);
+    if (d.devotional) {
+      // A devotional day: the reading in paragraphs and a prayer card, before the questions.
+      h.push(`<div class="meditation"><h2>Devotional</h2>`);
+      d.devotional.forEach((p) => h.push(`<div class="para f"><p>${esc(p)}</p></div>`));
+      if (d.prayer) h.push(`<div class="answer f prayer"><div class="label">Pray</div><div class="body">${esc(d.prayer)}</div></div>`);
+      h.push(`</div>`);
+    }
+    const mine = readJournal()[d.id] || {};
     d.questions.forEach((q, qi) => {
-      const answer = q.wordStudy
+      const answer = q.write
+        ? `<div class="answer write"><div class="label">My answer</div><textarea class="journal" data-q="${qi}" rows="3" placeholder="Type your answer here">${esc(mine[qi] || "")}</textarea><div class="saved-note">Saves on this device as you type</div></div>`
+        : q.wordStudy
         ? `${q.wordStudy === 1 ? wordChooser(d) : ""}<div class="ws-answer" data-ws="${q.wordStudy}"></div>`
         : q.answer ? `<div class="answer"><div class="label">Answer</div><div class="body">${esc(q.answer)}</div>${quotesBox(q.refs)}</div>`
         : `<a class="ask" href="${claudeURL(d, qi)}" target="_blank" rel="noopener">✦ Ask Claude</a>`;
@@ -831,7 +847,26 @@
     fillWordStudy(d);
     loadQuotes(d);
     afterBuild();
+    $("column").querySelectorAll("textarea.journal").forEach(growBox);
   }
+
+  // Write-in answers: kept per day and question under their own key, so the main state save
+  // (which an older open tab can repeat) never overwrites them. Start over doesn't clear them.
+  function readJournal() { try { return JSON.parse(localStorage.getItem(JKEY) || "{}") || {}; } catch { return {}; } }
+  function growBox(ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; }
+  const regrowAll = () => document.querySelectorAll("textarea.journal").forEach(growBox);
+  window.addEventListener("resize", regrowAll);
+  if (document.fonts) document.fonts.addEventListener?.("loadingdone", regrowAll);
+  $("column").addEventListener("input", (e) => {
+    const ta = e.target.closest("textarea.journal");
+    if (!ta || !readerDay) return;
+    const all = readJournal(); // re-read so answers saved in another tab stay
+    const j = (all[readerDay.id] = all[readerDay.id] || {});
+    if (ta.value.trim()) j[ta.dataset.q] = ta.value; else delete j[ta.dataset.q];
+    if (!Object.keys(j).length) delete all[readerDay.id];
+    try { localStorage.setItem(JKEY, JSON.stringify(all)); } catch {}
+    growBox(ta);
+  });
 
   function afterBuild() {
     $("scroller").scrollTop = 0;
