@@ -592,7 +592,7 @@
 
   // ---------- Claude prompts ----------
   const qText = (q, i) => `Question ${i + 1}: ${q.text}${q.items ? "\n" + q.items.map((x) => "  - " + x).join("\n") : ""}`;
-  const dayTitle = (d) => `${book().title} ${lessonName(d.lesson)}, ${d.day}`;
+  const dayTitle = (d) => `${/^\d/.test(d.lesson) ? book().title + " " : ""}${lessonName(d.lesson)}, ${d.day}`; // "Genesis Lesson 7", but just "Acts 1"
   function claudeURL(day, qIndex) {
     if (day && day.items) {
       const covered = day.days.map((id) => dayById(id)).filter(Boolean);
