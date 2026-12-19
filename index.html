@@ -159,6 +159,7 @@
   .q { padding: 22px 0; border-top: 1px solid var(--line); }
   .q .num { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--rose); margin-bottom: 10px; }
   .q .text { font-family: var(--read); font-size: calc(var(--fs) * .8); line-height: 1.55; }
+  .q .note { font-family: var(--read); font-size: calc(var(--fs) * .7); line-height: 1.6; color: #d6cbc6; white-space: pre-line; border-left: 2px solid var(--line); padding: 2px 0 2px 14px; margin: 0 0 16px; }
   .q ul { font-family: var(--read); font-size: calc(var(--fs) * .7); line-height: 1.55; color: var(--muted); padding-left: 1.1em; margin: 12px 0 0; }
   .answer { margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
   .answer .label { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--sage); margin-bottom: 8px; }
@@ -591,7 +592,7 @@
 
   // ---------- Claude prompts ----------
   const qText = (q, i) => `Question ${i + 1}: ${q.text}${q.items ? "\n" + q.items.map((x) => "  - " + x).join("\n") : ""}`;
-  const dayTitle = (d) => `${book().title} ${lessonName(d.lesson)}, ${d.day}`;
+  const dayTitle = (d) => `${/^\d/.test(d.lesson) ? book().title + " " : ""}${lessonName(d.lesson)}, ${d.day}`; // "Genesis Lesson 7", but just "Acts 1"
   function claudeURL(day, qIndex) {
     if (day && day.items) {
       const covered = day.days.map((id) => dayById(id)).filter(Boolean);
@@ -819,6 +820,7 @@
         : `<a class="ask" href="${claudeURL(d, qi)}" target="_blank" rel="noopener">✦ Ask Claude</a>`;
       h.push(`<div class="q f">
         ${q.section ? `<h2>${esc(q.section)}</h2>` : qi === 0 ? `<h2>Questions</h2>` : ""}
+        ${q.note ? `<div class="note">${esc(q.note)}</div>` : ""}
         <div class="num">Question ${q.n || qi + 1}</div>
         <div class="text">${esc(q.text)}</div>
         ${q.items ? `<ul>${q.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
